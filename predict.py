@@ -7,19 +7,17 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import root_mean_squared_log_error
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
-
+drop_cols = ["hours_spent","log_hours","hours_bucket","project_id"]
 train = pd.read_csv("train.csv")
-
+X=train.drop(columns=drop_cols)
 y=train["hours_spent"].values
 y_target=np.log1p(y)
-
-drop_cols = ["hours_spent","log_hours","hours_bucket","project_id"]
-X=train.drop(columns=drop_cols)
+cat_cols =X.select_dtypes(include=["object","string","category"]).columns.tolist()
 cat_dtypes={}
 for col in cat_cols:
     X[col]=X[col].astype(str).astype("category")
     cat_dtypes[col]=X[col].dtype
-cat_cols =X.select_dtypes(include=["object","string"]).columns.tolist()
+
 for col in cat_cols:
     X[col]=X[col].astype(str).astype("category")
 
