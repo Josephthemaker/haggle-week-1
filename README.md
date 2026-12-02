@@ -9,6 +9,7 @@ Its a machine learning model built for Hack Club Haggle week 1 to preict the act
 
 
  ## How to run
- Install Dependancies:
- '''bash
+ 1. Install Dependancies:
+ ```bash
 pip install pandas numpy scikit-learn lightgbm xgboost
+Hit run!!!
