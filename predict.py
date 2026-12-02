@@ -9,21 +9,15 @@ from sklearn.metrics import root_mean_squared_log_error
 
 def build_features(df):
     df=df.copy()
-    df["commits_per_day"]=df["num_commits"]/(df["active_commit_days"]+1)
-    df["active_day_ratio"]=df["active_commit_days"]/(df["project_span_days"]+1)
-    df["lines_per_day"]=df["lines_added_total"]/(df["active_commit_days"]+1)
-    df["net_lines"]=df["lines_added_total"]-df["lines_deleted_total"]
-    df["loc_per_file"]=df["lines_of_code"]/(df["num_source_files"]+1)
-    df["loc_per_commit"]=df["lines_of_code"]/(df["num_commits"]+1)
-
-    df["total_media"] = (
-        df["num_image_files"]+df["num_audio_files"] +
-        df["num_3d_model_files"]+df["num_font_files"]
-    )
-    df["readme_effort"]=(
-        df["readme_word_count"] / 100.0 +
-        df["readme_num_headings"]+
-        df["readme_num_images"] * 2
+    df["effective_lines_added"]= df["lines_added_total"]*(1.0-df["pct_code_in_first_commit"].fillna(0))
+    df["meaningful_commits"]=df["num_commits"]*(1.0-df["pct_generic_commit_msgs"])
+    df["code_to_asset_ratio"] = df["lines_of_code"]/(df["asset_size_mb"]+0.1)
+    df["eng_rigor"]= (
+        df["has_tests"].astype(int) +
+        df["has_ci_config"].astype(int) +
+        df["has_dockerfile"].astype(int)+
+        df["has_backend"].astype(int) +
+        df["has_database"].astype(int)
     )
     return df
 train = pd.read_csv("train.csv")
