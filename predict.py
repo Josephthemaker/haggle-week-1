@@ -6,13 +6,33 @@ from sklearn.model_selection import KFold
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import root_mean_squared_log_error
 
+
+def build_features(df):
+    df=df.copy()
+    df["commits_per_day"]=df["num_commits"]/(df["active_commit_days"]+1)
+    df["active_day_ratio"]=df["active_commit_days"]/(df["project_span_days"]+1)
+    df["lines_per_day"]=df["lines_added_total"]/(df["active_commit_days"]+1)
+    df["net_lines"]=df["lines_added_total"]-df["lines_deleted_total"]
+    df["loc_per_file"]=df["lines_of_code"]/(df["num_source_files"]+1)
+    df["loc_per_commit"]=df["lines_of_code"]/(df["num_commits"]+1)
+
+    df["total_media"] = (
+        df["num_image_files"]+df["num_audio_files"] +
+        df["num_3d_model_files"]+df["num_font_files"]
+    )
+    df["readme_effort"]=(
+        df["readme_word_count"] / 100.0 +
+        df["readme_num_headings"]+
+        df["readme_num_images"] * 2
+    )
+    return df
 train = pd.read_csv("train.csv")
 
 y=train["hours_spent"].values
 y_target=np.log1p(y)
 
 drop_cols = ["hours_spent","log_hours","hours_bucket","project_id"]
-X=train.drop(columns=drop_cols).copy()
+X=build_features(train.drop(columns=drop_cols))
 
 cat_cols =X.select_dtypes(include=["object","string"]).columns.tolist()
 for col in cat_cols:
