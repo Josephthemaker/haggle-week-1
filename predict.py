@@ -32,21 +32,26 @@ for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
 
     hgb=HistGradientBoostingRegressor(
         categorical_features=cat_cols,
-        max_iter=400,
-        learning_rate=0.03,
-        l2_regularization=1.0,
+        max_iter=500,
+        max_leaf_nodes=18,
+        learning_rate=0.025,
+        min_samples_leaf=30,
+        l2_regularization=3.0,
         random_state=42+fold
     )
     hgb.fit(X_tr,y_tr)
     hgb_models.append(hgb)
 
     lgb = LGBMRegressor(
-        n_estimators=600,
-        learning_rate=0.03,
-        num_leaves=31,
-        colsample_bytree=0.8,
-        reg_alpha=1.0,
-        reg_lambda=1.0,
+        n_estimators=500,
+        learning_rate=0.025,
+        num_leaves=16,
+        min_child_samples=30,
+        subsample=0.8,
+        subsample_freq=1,
+        colsample_bytree=0.7,
+        reg_alpha=0.5,
+        reg_lambda=3.0,
         random_state=42+fold,
         verbose=-1
     )
@@ -54,13 +59,15 @@ for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
     lgb_models.append(lgb)
 
     xgb = XGBRegressor(
-        n_estimators=600,
-        learning_rate=0.03,
-        max_depth=5,
+        n_estimators=500,
+        learning_rate=0.025,
+        max_depth=4,
+        min_child_weight=5,
         subsample=0.8,
-        colsample_bytree=0.8,
-        reg_alpha=1.0,
-        reg_lambda=1.0,
+        colsample_bytree=0.7,
+        reg_alpha=0.5,
+        reg_lambda=3.0,
+        enable_categorical=True,
         random_state=42+fold,
         n_jobs=-1
     )
