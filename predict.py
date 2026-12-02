@@ -15,7 +15,10 @@ y_target=np.log1p(y)
 
 drop_cols = ["hours_spent","log_hours","hours_bucket","project_id"]
 X=train.drop(columns=drop_cols)
-
+cat_dtypes={}
+for col in cat_cols:
+    X[col]=X[col].astype(str).astype("category")
+    cat_dtypes[col]=X[col].dtype
 cat_cols =X.select_dtypes(include=["object","string"]).columns.tolist()
 for col in cat_cols:
     X[col]=X[col].astype(str).astype("category")
@@ -90,7 +93,7 @@ if os.path.exists("test.csv"):
     test = pd.read_csv("test.csv")
     X_test=test.drop(columns=["project_id"], errors ="ignore").copy()
     for col in cat_cols:
-        X_test[col]=X_test[col].astype(str).astype("category")
+        X_test[col]=X_test[col].astype(str).astype(cat_dtypes[col])
     hgb_test=np.mean([m.predict(X_test) for m in hgb_models], axis=0)
     lgb_test=np.mean([m.predict(X_test) for m in lgb_models], axis=0)
     xgb_test=np.mean([m.predict(X_test) for m in xgb_models], axis=0)
