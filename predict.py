@@ -7,6 +7,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import root_mean_squared_log_error
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
+from catboost import CatBoostRegressor
 drop_cols = ["hours_spent","log_hours","hours_bucket","project_id"]
 train = pd.read_csv("train.csv")
 X=train.drop(columns=drop_cols)
@@ -20,16 +21,38 @@ for col in cat_cols:
 
 for col in cat_cols:
     X[col]=X[col].astype(str).astype("category")
-
-kf=KFold(n_splits=5, shuffle=True, random_state=42)
+skewed_cols=["num_commits","lines_added_total", "lines_deleted_total","lines_of_code","asset_size_mb","readme_word_count"]
+for col in skewed_cols:
+    X[f"log_{col}"]=np.log1p(X[col].clip(lower=0))
+kf=KFold(n_splits=10, shuffle=True, random_state=42)
 oof_preds = np.zeros(len(train))
 hgb_models =[]
 lgb_models = []
 xgb_models = []
+cb_models=[]
 
 for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
     X_tr, y_tr, = X.iloc[train_idx], y_target[train_idx]
     X_va = X.iloc[val_idx]
+    X_tr_cb=X_tr.copy()
+    X_va_cb=X_va.copy()
+    for col in cat_cols:
+        X_tr_cb[col]=X_tr_cb[col].astype("object").fillna("MISSING").astype(str)
+        X_va_cb[col]=X_va_cb[col].astype("object").fillna("MISSING").astype(str)
+    cb=CatBoostRegressor(
+        iterations=650,
+        learning_rate=0.035,
+        depth=5,
+        max_ctr_complexity=2,
+        cat_features=cat_cols,
+        l2_leaf_reg=5.0,
+        random_seed=42+fold,
+        thread_count=-1,
+        verbose=0
+    )
+    cb.fit(X_tr_cb,y_tr)
+    cb_models.append(cb)
+
 
     hgb=HistGradientBoostingRegressor(
         categorical_features=cat_cols,
@@ -75,9 +98,10 @@ for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
     xgb.fit(X_tr,y_tr)
     xgb_models.append(xgb)
     blend_log = (
-        0.34* hgb.predict(X_va)+
-        0.33* lgb.predict(X_va)+
-        0.33*xgb.predict(X_va)
+        0.20* hgb.predict(X_va)+
+        0.25* lgb.predict(X_va)+
+        0.25*xgb.predict(X_va) +
+        0.30 * cb.predict(X_va_cb)
     )
     oof_preds[val_idx]=np.clip(np.expm1(blend_log),0,140.7)
 
@@ -85,17 +109,23 @@ for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
     
 
 cv_score = root_mean_squared_log_error(y, oof_preds)
-print(f"5-Fold CV RMSLE: {cv_score:.5f}")
+print(f"10-Fold CV RMSLE: {cv_score:.5f}")
 
 if os.path.exists("test.csv"):
     test = pd.read_csv("test.csv")
     X_test=test.drop(columns=["project_id"], errors ="ignore").copy()
+    X_test_cb=X_test.copy()
     for col in cat_cols:
-        X_test[col]=X_test[col].astype(str).astype(cat_dtypes[col])
+        X_test_cb[col]=X_test_cb[col].astype("object").fillna("MISSING").astype(str)
+    for col in cat_cols:
+        X_test[col]=pd.Categorical(X_test[col].astype(str),categories=cat_dtypes[col].categories)
+    for col in skewed_cols:
+        X_test[f"log_{col}"]=np.log1p(X_test[col].clip(lower=0))
     hgb_test=np.mean([m.predict(X_test) for m in hgb_models], axis=0)
     lgb_test=np.mean([m.predict(X_test) for m in lgb_models], axis=0)
     xgb_test=np.mean([m.predict(X_test) for m in xgb_models], axis=0)
-    test_log_preds=0.34*hgb_test+0.33*lgb_test+0.33*xgb_test
+    cb_test=np.mean([m.predict(X_test_cb) for m in cb_models], axis=0)
+    test_log_preds=0.20*hgb_test+0.25*lgb_test+0.25*xgb_test+0.30*cb_test
     test_preds=np.clip(np.expm1(test_log_preds),0,140.7)
 
     out = pd.DataFrame({
